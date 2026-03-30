@@ -1,0 +1,13 @@
+#!/bin/sh
+
+# The regex pattern for conventional commits
+commit_regex="^(feat|fix|chore|docs|test|refactor)(\([a-zA-Z0-9_-]+\))?: .+"
+
+# The $1 variable holds the path to the temporary file containing the commit message
+if ! grep -iqE "$commit_regex" "$1"; then
+    echo "ERROR: Invalid commit message format."
+    echo "You must use Conventional Commits."
+    echo "Example: feat(gateway): add user routing"
+    echo "Allowed types: feat, fix, chore, docs, test, refactor"
+    exit 1
+fi

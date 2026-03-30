@@ -1,0 +1,11 @@
+#!/bin/sh
+
+echo "Running golangci-lint..."
+golangci-lint run
+
+if [ $? -ne 0 ]; then
+    echo "linting failed. Please fix the issues before committing."
+    exit 1
+fi
+
+echo "Linting passed"
