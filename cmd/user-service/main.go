@@ -16,7 +16,7 @@ func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	slog.SetDefault(logger)
 
-	connString := "postgres://postgres:postgres123@127.0.0.1:5435/user_management?sslmode=disable"
+	connString := "postgres://postgres:postgres123@localhost:5435/user_management?sslmode=disable"
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
