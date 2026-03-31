@@ -6,17 +6,30 @@ services:
     container_name: postgres
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password
+      POSTGRES_PASSWORD: postgres123
       POSTGRES_DB: user_management
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U user_admin -d user_management"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d user_management"]
       interval: 5s
       timeout: 5s
       retries: 5
+
+  migrate:
+    image: migrate/migrate
+    container_name: db-migrator
+    volumes:
+      - ./db/migration:/migration
+    command:
+      -path=/migration/
+      -database postgres://postgres:postgres123@postgres:5432/user_management?sslmode=disable
+      up
+    depends_on:
+      postgres:
+        condition: service_healthy
   
   nats:
     image: nats:alpine
