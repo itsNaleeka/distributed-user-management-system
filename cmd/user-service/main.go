@@ -2,14 +2,14 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
-	"user-management/internal/db"
-
 	"github.com/jackc/pgx/v5"
+	"github.com/nats-io/nats.go"
 )
 
 func main() {
@@ -23,34 +23,37 @@ func main() {
 
 	conn, err := pgx.Connect(ctx, connString)
 	if err != nil {
-		slog.Error("Unable to connect to database", "error", err)
+		slog.Error("Unable to connect to database", "Error", err)
 		os.Exit(1)
 	}
-	defer conn.Close(ctx)
 
-	slog.Info("Connected to postgres successfully!")
+	defer conn.Close(context.Background())
 
-	queries := db.New(conn)
+	slog.Info("Connected to postgres successfully")
 
-	testEmail := fmt.Sprintf("dev-%d@example.com", time.Now().Unix())
-
-	params := db.CreateUserParams{
-		FirstName: "Test",
-		LastName:  "User",
-		Email:     testEmail,
-		Status:    db.UserStatusActive,
-	}
-
-	newUser, err := queries.CreateUser(ctx, params)
+	nc, err := nats.Connect(nats.DefaultURL)
 	if err != nil {
-		slog.Error("Failed to insert User", "Error:", err)
-		return
+		slog.Error("Failed to connect to nats", "error", err)
+		os.Exit(1)
+	}
+	defer nc.Close()
+
+	_, err = nc.Subscribe("user.v1.ping", func(m *nats.Msg) {
+		slog.Info("NATS request received", "data", string(m.Data))
+		if err := m.Respond([]byte("pong")); err != nil {
+			slog.Error("Failed to respond to NATS request", "error", err)
+		}
+	})
+	if err != nil {
+		slog.Error("Failed to subscribe to NATS", "error", err)
+		os.Exit(1)
 	}
 
-	slog.Info("User created successfully",
-		slog.String("id", newUser.UserID.String()),
-		slog.String("Email", newUser.Email))
+	slog.Info("User service is running & listening for nats messages...")
 
-	fmt.Println(queries)
-	slog.Info("User Service is starting up", slog.String("service", "user-service"))
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
+	<-sig
+
+	slog.Info("Shutting down user service...")
 }
