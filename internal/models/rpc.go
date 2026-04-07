@@ -1,20 +1,48 @@
 package models
 
-import "github.com/google/uuid"
-
-type UserRequest struct {
-	Action string     `json:"action"`
-	Pars   UserParams `json:"params"`
+type CreateUserRequest struct {
+	FirstName string `json:"first_name"`
+	LastName  string `json:"last_name"`
+	Email     string `json:"email"`
+	Phone     string `json:"phone,omitempty"`
+	Age       int32  `json:"age,omitempty"`
+	Status    string `json:"status,omitempty"`
 }
 
-type UserParams struct {
-	ID        uuid.UUID `json:"id,omitempty"`
-	FirstName string    `json:"firstName,omitempty"`
-	LastName  string    `json:"lastName,omitempty"`
-	Email     string    `json:"email,omitempty"`
+type GetUserRequest struct {
+	UserID string `json:"user_id"`
+}
+
+type UpdateUserRequest struct {
+	UserID    string `json:"user_id"`
+	FirstName string `json:"first_name"`
+	LastName  string `json:"last_name"`
+	Email     string `json:"email"`
+	Phone     string `json:"phone,omitempty"`
+	Age       int32  `json:"age,omitempty"`
+	Status    string `json:"status,omitempty"`
+}
+
+type DeleteUserRequest struct {
+	UserID string `json:"user_id"`
 }
 
 type UserResponse struct {
-	Data  interface{} `json:"data,omitempty"`
-	Error string      `json:"error,omitempty"`
+	User  *UserData `json:"users,omitempty"`
+	Error string    `json:"error,omitempty"`
+}
+
+type ListUserResponse struct {
+	Users []UserData `json:"users"`
+	Error string     `json:"error,omitempty"`
+}
+
+type UserData struct {
+	UserID    string `json:"user_id"`
+	FirstName string `json:"first_name"`
+	LastName  string `json:"last_name"`
+	Email     string `json:"email"`
+	Phone     string `json:"phone,omitempty"`
+	Age       int32  `json:"age,omitempty"`
+	Status    string `json:"status"`
 }
