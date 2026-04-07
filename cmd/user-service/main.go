@@ -8,6 +8,9 @@ import (
 	"syscall"
 	"time"
 
+	"user-management/internal/db"
+	"user-management/internal/handler"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/nats-io/nats.go"
 )
@@ -38,14 +41,13 @@ func main() {
 	}
 	defer nc.Close()
 
-	_, err = nc.Subscribe("user.v1.ping", func(m *nats.Msg) {
-		slog.Info("NATS request received", "data", string(m.Data))
-		if err := m.Respond([]byte("pong")); err != nil {
-			slog.Error("Failed to respond to NATS request", "error", err)
-		}
-	})
-	if err != nil {
-		slog.Error("Failed to subscribe to NATS", "error", err)
+	slog.Info("Connected to nats successfully")
+
+	queries := db.New(conn)
+	h := handler.New(queries)
+
+	if err := h.Register(nc); err != nil {
+		slog.Error("Failed to register NATS handlers", "error", err)
 		os.Exit(1)
 	}
 
