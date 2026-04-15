@@ -15,10 +15,11 @@ import (
 
 type UserHandler struct {
 	queries *db.Queries
+	nc      *nats.Conn
 }
 
-func New(queries *db.Queries) *UserHandler {
-	return &UserHandler{queries: queries}
+func New(queries *db.Queries, nc *nats.Conn) *UserHandler {
+	return &UserHandler{queries: queries, nc: nc}
 }
 
 func (h *UserHandler) Register(nc *nats.Conn) error {
@@ -56,6 +57,19 @@ func respondError(msg *nats.Msg, errMsg string) {
 	respond(msg, models.UserResponse{Error: errMsg})
 }
 
+func (h *UserHandler) publish(subject string, event models.UserEvent) {
+	data, err := json.Marshal(event)
+	if err != nil {
+		slog.Error("Failed to marshal event", "subject", subject, "error", err)
+		return
+	}
+	if err := h.nc.Publish(subject, data); err != nil {
+		slog.Error("Failed to publish event", "subject", subject, "error", err)
+		return
+	}
+	slog.Info("Published event", "subject", subject)
+}
+
 func (h *UserHandler) handleCreate(msg *nats.Msg) {
 	var req models.CreateUserRequest
 	if err := json.Unmarshal(msg.Data, &req); err != nil {
@@ -82,7 +96,9 @@ func (h *UserHandler) handleCreate(msg *nats.Msg) {
 		return
 	}
 
-	respond(msg, models.UserResponse{User: dbUserToData(user)})
+	userData := dbUserToData(user)
+	respond(msg, models.UserResponse{User: userData})
+	h.publish("user.v1.events.created", models.UserEvent{Type: "created", User: userData})
 }
 
 func (h *UserHandler) handleGet(msg *nats.Msg) {
@@ -164,8 +180,9 @@ func (h *UserHandler) handleUpdate(msg *nats.Msg) {
 		respondError(msg, "failed to update user")
 		return
 	}
-
-	respond(msg, models.UserResponse{User: dbUserToData(user)})
+	userData := dbUserToData(user)
+	respond(msg, models.UserResponse{User: userData})
+	h.publish("user.v1.events.updated", models.UserEvent{Type: "updated", User: userData})
 }
 
 func (h *UserHandler) handleDelete(msg *nats.Msg) {
@@ -191,8 +208,8 @@ func (h *UserHandler) handleDelete(msg *nats.Msg) {
 		respondError(msg, "failed to delete user")
 		return
 	}
-
 	respond(msg, models.UserResponse{})
+	h.publish("user.v1.events.deleted", models.UserEvent{Type: "deleted", User: &models.UserData{UserID: req.UserID}})
 }
 
 func dbUserToData(u db.User) *models.UserData {
