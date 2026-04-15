@@ -44,7 +44,7 @@ func main() {
 	slog.Info("Connected to nats successfully")
 
 	queries := db.New(conn)
-	h := handler.New(queries)
+	h := handler.New(queries, nc)
 
 	if err := h.Register(nc); err != nil {
 		slog.Error("Failed to register NATS handlers", "error", err)
