@@ -95,3 +95,30 @@ func (c *Clients) DeleteUser(userID string) error {
 	}
 	return nil
 }
+
+func (c *Clients) Subscribe(eventType string, handler func(models.UserEvent)) (*nats.Subscription, error) {
+	subject := "user.v1.events." + eventType
+	slog.Info("Subscribing to user events", "subject", subject)
+
+	sub, err := c.nc.Subscribe(subject, func(msg *nats.Msg) {
+		var event models.UserEvent
+		if err := json.Unmarshal(msg.Data, &event); err != nil {
+			slog.Error("Failed to unmarshal event", "subject", subject, "error", err)
+			return
+		}
+		handler(event)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to subscribe to %s: %w", subject, err)
+	}
+
+	return sub, nil
+}
+
+func (c *Clients) Unsubscribe(sub *nats.Subscription) error {
+	if err := sub.Unsubscribe(); err != nil {
+		return fmt.Errorf("failed to unsubscribe: %w", err)
+	}
+	slog.Info("Unsubscribed from user events", "subject", sub.Subject)
+	return nil
+}
