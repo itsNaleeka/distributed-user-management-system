@@ -33,7 +33,7 @@ func setupTest(t *testing.T) (*UserHandler, *nats.Conn) {
 	t.Cleanup(func() { nc.Close() })
 
 	queries := db.New(conn)
-	h := New(queries)
+	h := New(queries, nc)
 
 	if err := h.Register(nc); err != nil {
 		t.Fatalf("failed to register handlers: %v", err)
@@ -164,7 +164,6 @@ func TestHandleUpdate(t *testing.T) {
 func TestHandleDelete(t *testing.T) {
 	_, nc := setupTest(t)
 
-	// create first
 	createReq := models.CreateUserRequest{
 		FirstName: "Delete",
 		LastName:  "Me",
@@ -178,7 +177,6 @@ func TestHandleDelete(t *testing.T) {
 		t.Fatal("setup failed: user not created")
 	}
 
-	// now delete
 	var deleteResp models.UserResponse
 	natsRequest(t, nc, "user.v1.rpc.delete", models.DeleteUserRequest{
 		UserID: createResp.User.UserID,
@@ -188,7 +186,6 @@ func TestHandleDelete(t *testing.T) {
 		t.Fatalf("unexpected error: %s", deleteResp.Error)
 	}
 
-	// verify it's gone
 	var getResp models.UserResponse
 	natsRequest(t, nc, "user.v1.rpc.get", models.GetUserRequest{
 		UserID: createResp.User.UserID,
@@ -196,5 +193,54 @@ func TestHandleDelete(t *testing.T) {
 
 	if getResp.Error == "" {
 		t.Error("expected error after delete, got none")
+	}
+}
+
+func TestUserCreatedEvent(t *testing.T) {
+	_, nc := setupTest(t)
+
+	received := make(chan models.UserEvent, 1)
+
+	sub, err := nc.Subscribe("user.v1.events.created", func(msg *nats.Msg) {
+		var event models.UserEvent
+		if err := json.Unmarshal(msg.Data, &event); err != nil {
+			t.Errorf("failed to unmarshal event: %v", err)
+			return
+		}
+		received <- event
+	})
+	if err != nil {
+		t.Fatalf("failed to subscribe to event: %v", err)
+	}
+	defer func() {
+		_ = sub.Unsubscribe()
+	}()
+
+	req := models.CreateUserRequest{
+		FirstName: "Event",
+		LastName:  "Test",
+		Email:     fmt.Sprintf("event_%d@test.com", time.Now().UnixNano()),
+		Status:    "Active",
+	}
+	var resp models.UserResponse
+	natsRequest(t, nc, "user.v1.rpc.create", req, &resp)
+
+	if resp.User == nil {
+		t.Fatal("user not created")
+	}
+
+	select {
+	case event := <-received:
+		if event.Type != "created" {
+			t.Errorf("expected event type 'created', got '%s'", event.Type)
+		}
+		if event.User == nil {
+			t.Error("expected user in event, got nil")
+		}
+		if event.User.Email != req.Email {
+			t.Errorf("expected email %s, got %s", req.Email, event.User.Email)
+		}
+	case <-time.After(3 * time.Second):
+		t.Error("timed out waiting for event")
 	}
 }
