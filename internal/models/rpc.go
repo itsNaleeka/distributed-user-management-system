@@ -46,3 +46,8 @@ type UserData struct {
 	Age       int32  `json:"age,omitempty"`
 	Status    string `json:"status"`
 }
+
+type UserEvent struct {
+	Type string    `json:"type"`
+	User *UserData `json:"user,omitempty"`
+}
