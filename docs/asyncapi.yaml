@@ -1,0 +1,99 @@
+asyncapi: "2.6.0"
+info:
+  title: User Management WebSocket API
+  version: "1.0.0"
+  description: Gateway WebSocket API for real-time user management
+
+servers:
+  gateway:
+    url: ws://localhost:8080/ws
+    protocol: ws
+
+channels:
+  /ws:
+    description: Single WebSocket channel for all user operations
+    subscribe:
+      summary: Messages pushed from server to client
+      message:
+        oneOf:
+          - $ref: '#/components/messages/ResponseMessage'
+          - $ref: '#/components/messages/EventMessage'
+    publish:
+      summary: Messages sent from client to server
+      message:
+        $ref: '#/components/messages/IncomingMessage'
+
+components:
+  messages:
+    IncomingMessage:
+      name: IncomingMessage
+      payload:
+        type: object
+        required: [action]
+        properties:
+          action:
+            type: string
+            enum:
+              - create_user
+              - get_user
+              - list_users
+              - update_user
+              - delete_user
+              - subscribe
+              - unsubscribe
+          request_id:
+            type: string
+            description: Optional correlation ID echoed back in response
+          payload:
+            type: object
+            description: Action-specific payload
+
+    ResponseMessage:
+      name: ResponseMessage
+      payload:
+        type: object
+        properties:
+          request_id:
+            type: string
+          type:
+            type: string
+            enum: [response]
+          payload:
+            type: object
+          error:
+            type: string
+
+    EventMessage:
+      name: EventMessage
+      payload:
+        type: object
+        properties:
+          type:
+            type: string
+            enum: [event]
+          event:
+            type: string
+            enum: [user.created, user.updated, user.deleted]
+          payload:
+            $ref: '#/components/schemas/UserData'
+
+  schemas:
+    UserData:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        first_name:
+          type: string
+        last_name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        age:
+          type: integer
+        status:
+          type: string
+          enum: [Active, Inactive]
